@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Headlight Controller</title>
+<meta name="claude:search" content="A phone-sized Bluetooth controller for two LED headlight controllers. It connects to the left and right units, sets a solid color, brightness and off, saves color presets, and has a raw hex command box for testing. Dark interface with large touch controls. Similar to a generic BLE LED strip remote app.">
+<style>
+:root{--bg:#0e1013;--card:#171a20;--line:#272c35;--txt:#e8eaee;--mut:#8b93a1;--acc:#4da3ff;--ok:#3ecf8e;--bad:#ff6b6b}
+@media (prefers-color-scheme:light){:root{--bg:#f3f4f7;--card:#fff;--line:#dde0e6;--txt:#14171c;--mut:#5d6573;--acc:#1a73e8;--ok:#13875a;--bad:#c93636}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 -apple-system,system-ui,sans-serif;padding:16px;max-width:520px;margin-inline:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+h1{font-size:20px;margin:4px 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:0 0 10px;font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;color:var(--txt);background:transparent;border:1px solid var(--line);border-radius:10px;padding:11px 14px;min-height:44px;flex:1}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.dev{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0}
+.dev+.dev{border-top:1px solid var(--line)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mut);display:inline-block;margin-right:8px}
+.dot.ok{background:var(--ok)}
+.dev small{color:var(--mut);display:block}
+.dev button{flex:0 0 auto;min-width:110px}
+</style>
+<h1>Headlight Controller</h1>
+<div id="unsupported" class="card" style="display:none;border-color:var(--bad)">
+  <h2>Web Bluetooth unavailable</h2>
+  <div id="unsupportedMsg"></div>
+</div>
+
+<div class="card">
+  <h2>Controllers</h2>
+  <div class="dev"><div><span class="dot" id="dotL"></span>Left <small>Dream-1D5D</small></div><button id="btnL" class="pri">Connect</button></div>
+  <div class="dev"><div><span class="dot" id="dotR"></span>Right <small>Dream-1846</small></div><button id="btnR" class="pri">Connect</button></div>
+</div>
+
+<div class="card">
+  <h2>Target</h2>
+  <div class="row" id="targets">
+    <button data-t="both" class="on">Both</button>
+    <button data-t="L">Left</button>
+    <button data-t="R">Right</button>
+  </div>
+</div>
+<style>
+.swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:12px}
+.sw{aspect-ratio:1;border-radius:12px;border:2px solid var(--line);padding:0;min-height:0}
+.pick{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+.pick input[type=color]{width:64px;height:48px;border:1px solid var(--line);border-radius:10px;background:none;padding:2px}
+.pick span{color:var(--mut);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:36px;accent-color:var(--acc)}
+.lab{display:flex;justify-content:space-between;color:var(--mut);font-size:14px}
+</style>
+<div class="card">
+  <h2>Color</h2>
+  <div class="swatches" id="swatches"></div>
+  <div class="pick"><input type="color" id="color" value="#ff0000"><span id="hexLabel">#FF0000</span></div>
+  <div class="lab"><span>Brightness</span><span id="briLabel">100%</span></div>
+  <input type="range" id="bri" min="1" max="100" value="100">
+  <div class="row" style="margin-top:10px">
+    <button id="btnOn">On</button>
+    <button id="btnOff">Off</button>
+  </div>
+</div>
+<style>
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pre{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;min-height:44px}
+.pre i{width:18px;height:18px;border-radius:5px;border:1px solid var(--line);display:inline-block}
+.pre button{border:0;padding:4px 8px;min-height:0;flex:0 0 auto;color:var(--mut)}
+.pre .go{flex:1;border:0;padding:0;min-height:0;text-align:left}
+input[type=text]{font:inherit;color:var(--txt);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;min-height:44px}
+</style>
+<div class="card">
+  <h2>Presets</h2>
+  <div class="row"><input type="text" id="presetName" placeholder="Preset name" style="flex:2"><button id="btnSave" style="flex:1">Save</button></div>
+  <div class="presets" id="presets"></div>
+</div>
+<style>
+pre{margin:10px 0 0;max-height:180px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px;white-space:pre-wrap;word-break:break-all;color:var(--mut)}
+.hint{color:var(--mut);font-size:13px;margin:0 0 10px}
+</style>
+<div class="card">
+  <h2>Raw command (testing)</h2>
+  <p class="hint">Sends hex bytes to the selected target on the write characteristic. Used to test effect frames.</p>
+  <div class="row"><input type="text" id="raw" placeholder="e.g. 56FF000000F0AA" autocapitalize="characters" autocomplete="off" style="flex:2"><button id="btnRaw" style="flex:1">Send</button></div>
+  <pre id="log">Ready.</pre>
+</div>
+
+<script>
+(function(){
+  var SVC=0xFFD5, CHR=0xFFD9;
+  var devs={L:{name:'Dream-1D5D',dev:null,chr:null,dot:'dotL',btn:'btnL'},R:{name:'Dream-1846',dev:null,chr:null,dot:'dotR',btn:'btnR'}};
+  var target='both', rgb=[255,0,0], bri=100, lastSent=0, timer=null;
+  var $=function(id){return document.getElementById(id)};
+  var logEl=$('log');
+  function log(m){logEl.textContent=m+'\n'+logEl.textContent.slice(0,1500)}
+
+  if(!navigator.bluetooth){
+    $('unsupported').style.display='block';
+    $('unsupportedMsg').textContent='This browser cannot use Web Bluetooth. On iPhone, open this page in the Bluefy browser. On Android, use Chrome. If the page is embedded and Bluetooth is still blocked, open it as a standalone page.';
+  }
+
+  function hex2rgb(h){return [parseInt(h.substr(1,2),16),parseInt(h.substr(3,2),16),parseInt(h.substr(5,2),16)]}
+  function rgb2hex(c){return '#'+c.map(function(v){return ('0'+Math.round(v).toString(16)).slice(-2)}).join('').toUpperCase()}
+  function bytesFromHex(s){
+    s=s.replace(/[^0-9a-fA-F]/g,'');
+    if(!s||s.length%2) return null;
+    var a=new Uint8Array(s.length/2);
+    for(var i=0;i<a.length;i++) a[i]=parseInt(s.substr(i*2,2),16);
+    return a;
+  }
+  function targets(){return target==='both'?['L','R']:[target]}
+
+  async function write(key,bytes){
+    var d=devs[key];
+    if(!d.chr){log(key+': not connected');return false}
+    try{
+      if(d.chr.writeValueWithoutResponse) await d.chr.writeValueWithoutResponse(bytes);
+      else await d.chr.writeValue(bytes);
+      return true;
+    }catch(e){
+      try{await d.chr.writeValue(bytes);return true}catch(e2){log(key+' write failed: '+e2.message);return false}
+    }
+  }
+  function send(bytes){
+    var hex=Array.prototype.map.call(bytes,function(b){return ('0'+b.toString(16)).slice(-2)}).join('').toUpperCase();
+    targets().forEach(function(k){write(k,bytes)});
+    log('TX '+targets().join('+')+' '+hex);
+  }
+  function scaled(){var f=bri/100;return rgb.map(function(v){return Math.round(v*f)})}
+  function sendColor(c){
+    c=c||scaled();
+    send(new Uint8Array([0x56,c[0],c[1],c[2],0x00,0xF0,0xAA]));
+  }
+  function sendColorThrottled(){
+    var now=Date.now();
+    if(now-lastSent>70){lastSent=now;sendColor()}
+    else{clearTimeout(timer);timer=setTimeout(function(){lastSent=Date.now();sendColor()},80)}
+  }
+
+  async function connect(key){
+    var d=devs[key];
+    if(!navigator.bluetooth){log('Web Bluetooth unavailable');return}
+    try{
+      var dev=await navigator.bluetooth.requestDevice({filters:[{name:d.name}],optionalServices:[SVC,0xFFD0]});
+      dev.addEventListener('gattserverdisconnected',function(){
+        d.chr=null;$(d.dot).classList.remove('ok');$(d.btn).textContent='Connect';log(key+' disconnected');
+      });
+      var srv=await dev.gatt.connect();
+      var svc=await srv.getPrimaryService(SVC);
+      d.chr=await svc.getCharacteristic(CHR);
+      d.dev=dev;
+      $(d.dot).classList.add('ok');$(d.btn).textContent='Disconnect';
+      log(key+' connected: '+dev.name);
+    }catch(e){log(key+' connect failed: '+e.message)}
+  }
+  function toggle(key){
+    var d=devs[key];
+    if(d.dev&&d.dev.gatt.connected){d.dev.gatt.disconnect()}else connect(key);
+  }
+  $('btnL').onclick=function(){toggle('L')};
+  $('btnR').onclick=function(){toggle('R')};
+
+  document.querySelectorAll('#targets button').forEach(function(b){
+    b.onclick=function(){
+      target=b.dataset.t;
+      document.querySelectorAll('#targets button').forEach(function(x){x.classList.toggle('on',x===b)});
+    };
+  });
+
+  var base=['#FF0000','#FF6A00','#FFD000','#00FF00','#00FFFF','#0000FF','#8000FF','#FF00C8','#FFFFFF','#FFB060','#80B0FF','#00FF90'];
+  var sw=$('swatches');
+  base.forEach(function(h){
+    var b=document.createElement('button');b.className='sw';b.style.background=h;b.setAttribute('aria-label',h);
+    b.onclick=function(){setColor(hex2rgb(h),true)};
+    sw.appendChild(b);
+  });
+  function setColor(c,doSend){
+    rgb=c;$('color').value=rgb2hex(c).toLowerCase();$('hexLabel').textContent=rgb2hex(c);
+    if(doSend) sendColor();
+  }
+  $('color').oninput=function(e){rgb=hex2rgb(e.target.value);$('hexLabel').textContent=e.target.value.toUpperCase();sendColorThrottled()};
+  $('bri').oninput=function(e){bri=+e.target.value;$('briLabel').textContent=bri+'%';sendColorThrottled()};
+  $('btnOn').onclick=function(){sendColor()};
+  $('btnOff').onclick=function(){sendColor([0,0,0])};
+
+  $('btnRaw').onclick=function(){
+    var b=bytesFromHex($('raw').value);
+    if(!b){log('Invalid hex');return}
+    send(b);
+  };
+
+  var presets=[];
+  try{presets=JSON.parse(localStorage.getItem('hl_presets')||'[]')}catch(e){presets=[]}
+  if(!presets.length) presets=[{n:'Red',c:[255,0,0]},{n:'Ice white',c:[200,225,255]},{n:'Amber',c:[255,120,0]}];
+  function persist(){try{localStorage.setItem('hl_presets',JSON.stringify(presets))}catch(e){}}
+  function renderPresets(){
+    var box=$('presets');box.innerHTML='';
+    presets.forEach(function(p,i){
+      var el=document.createElement('div');el.className='pre';
+      var sw=document.createElement('i');sw.style.background=rgb2hex(p.c);
+      var go=document.createElement('button');go.className='go';go.textContent=p.n;
+      go.onclick=function(){setColor(p.c.slice(),true)};
+      var del=document.createElement('button');del.textContent='×';del.setAttribute('aria-label','Delete '+p.n);
+      del.onclick=function(){presets.splice(i,1);persist();renderPresets()};
+      el.appendChild(sw);el.appendChild(go);el.appendChild(del);box.appendChild(el);
+    });
+  }
+  $('btnSave').onclick=function(){
+    var n=$('presetName').value.trim()||('Preset '+(presets.length+1));
+    presets.push({n:n,c:rgb.slice()});persist();renderPresets();$('presetName').value='';
+  };
+  renderPresets();
+})();
+</script>
+</body>
+</html>
