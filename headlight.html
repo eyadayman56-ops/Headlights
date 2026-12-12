@@ -29,7 +29,7 @@ button.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
 .dev small{color:var(--mut);display:block}
 .dev button{flex:0 0 auto;min-width:110px}
 </style>
-<h1>Headlight Controller</h1>
+<h1>Headlight Controller <small style="font-size:12px;color:var(--mut)">v3</small></h1>
 <div id="unsupported" class="card" style="display:none;border-color:var(--bad)">
   <h2>Web Bluetooth unavailable</h2>
   <div id="unsupportedMsg"></div>
@@ -100,6 +100,7 @@ pre{margin:10px 0 0;max-height:180px;overflow:auto;background:var(--bg);border:1
   var target='both', rgb=[255,0,0], bri=100, lastSent=0, timer=null;
   var $=function(id){return document.getElementById(id)};
   var logEl=$('log');
+  function errText(e){try{if(e&&e.message)return e.message;if(e&&e.name)return e.name;if(typeof e==='string')return e;return JSON.stringify(e)||String(e)}catch(x){return String(e)}}
   function log(m){logEl.textContent=m+'\n'+logEl.textContent.slice(0,1500)}
 
   if(!navigator.bluetooth){
@@ -126,7 +127,7 @@ pre{margin:10px 0 0;max-height:180px;overflow:auto;background:var(--bg);border:1
       else await d.chr.writeValue(bytes);
       return true;
     }catch(e){
-      try{await d.chr.writeValue(bytes);return true}catch(e2){log(key+' write failed: '+e2.message);return false}
+      try{await d.chr.writeValue(bytes);return true}catch(e2){log(key+' write failed: '+errText(e2));return false}
     }
   }
   function send(bytes){
@@ -154,7 +155,7 @@ pre{margin:10px 0 0;max-height:180px;overflow:auto;background:var(--bg);border:1
         dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'Dream'}],optionalServices:[SVC,SVC2]});
       }catch(e1){
         if(e1&&e1.name==='NotFoundError'&&/cancel/i.test(e1.message||'')) throw e1;
-        log('Filtered scan failed ('+e1.message+'), listing all devices');
+        log('Filtered scan failed ('+errText(e1)+'), listing all devices');
         dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SVC,SVC2]});
       }
       dev.addEventListener('gattserverdisconnected',function(){
@@ -166,7 +167,7 @@ pre{margin:10px 0 0;max-height:180px;overflow:auto;background:var(--bg);border:1
       d.dev=dev;
       $(d.dot).classList.add('ok');$(d.btn).textContent='Disconnect';
       log(key+' connected: '+dev.name);
-    }catch(e){log(key+' connect failed: '+e.message)}
+    }catch(e){log(key+' connect failed: '+errText(e))}
   }
   function toggle(key){
     var d=devs[key];
