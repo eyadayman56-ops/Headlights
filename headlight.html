@@ -95,7 +95,7 @@ pre{margin:10px 0 0;max-height:180px;overflow:auto;background:var(--bg);border:1
 
 <script>
 (function(){
-  var SVC=0xFFD5, CHR=0xFFD9;
+  var SVC='0000ffd5-0000-1000-8000-00805f9b34fb', CHR='0000ffd9-0000-1000-8000-00805f9b34fb', SVC2='0000ffd0-0000-1000-8000-00805f9b34fb';
   var devs={L:{name:'Dream-1D5D',dev:null,chr:null,dot:'dotL',btn:'btnL'},R:{name:'Dream-1846',dev:null,chr:null,dot:'dotR',btn:'btnR'}};
   var target='both', rgb=[255,0,0], bri=100, lastSent=0, timer=null;
   var $=function(id){return document.getElementById(id)};
@@ -149,7 +149,14 @@ pre{margin:10px 0 0;max-height:180px;overflow:auto;background:var(--bg);border:1
     var d=devs[key];
     if(!navigator.bluetooth){log('Web Bluetooth unavailable');return}
     try{
-      var dev=await navigator.bluetooth.requestDevice({filters:[{name:d.name}],optionalServices:[SVC,0xFFD0]});
+      var dev;
+      try{
+        dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'Dream'}],optionalServices:[SVC,SVC2]});
+      }catch(e1){
+        if(e1&&e1.name==='NotFoundError'&&/cancel/i.test(e1.message||'')) throw e1;
+        log('Filtered scan failed ('+e1.message+'), listing all devices');
+        dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SVC,SVC2]});
+      }
       dev.addEventListener('gattserverdisconnected',function(){
         d.chr=null;$(d.dot).classList.remove('ok');$(d.btn).textContent='Connect';log(key+' disconnected');
       });
